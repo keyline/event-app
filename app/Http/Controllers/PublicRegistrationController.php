@@ -31,12 +31,14 @@ class PublicRegistrationController extends Controller
             $rule = $field->is_required ? ['required'] : ['nullable'];
             if ($field->field_type === 'checkbox') {
                 $rule[] = 'array';
+            } elseif ($field->field_type === 'photo_upload') {
+                $rule[] = 'image';
+                $rule[] = 'max:2048';
             } else {
                 $rule[] = match ($field->field_type) {
                     'email' => 'email',
                     'date' => 'date',
                     'number' => 'numeric',
-                    'photo_upload' => 'image|max:2048',
                     default => 'max:1000',
                 };
             }

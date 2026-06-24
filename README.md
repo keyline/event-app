@@ -15,6 +15,8 @@ C:\xampp\php\php.exe artisan serve
 
 The project defaults to SQLite. To use MySQL in XAMPP, update `DB_CONNECTION`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`.
 
+With XAMPP Apache, open `http://localhost/event_register/login`. The project strips the XAMPP folder prefix internally, so routes stay clean and `/public` is not needed in the URL. For `http://localhost/login`, configure Apache's document root or a virtual host to point to `C:/xampp/htdocs/event_register/public`.
+
 ## Login
 
 Default Super Admin:

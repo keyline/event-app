@@ -17,4 +17,12 @@ require __DIR__.'/../vendor/autoload.php';
 /** @var Application $app */
 $app = require_once __DIR__.'/../bootstrap/app.php';
 
+// XAMPP commonly serves projects from /{folder-name}. Strip that folder
+// prefix so Laravel routes stay clean and never need /public in the URL.
+$basePath = '/'.basename(dirname(__DIR__));
+$requestUri = $_SERVER['REQUEST_URI'] ?? '';
+if ($requestUri === $basePath || str_starts_with($requestUri, $basePath.'/')) {
+    $_SERVER['REQUEST_URI'] = substr($requestUri, strlen($basePath)) ?: '/';
+}
+
 $app->handleRequest(Request::capture());
