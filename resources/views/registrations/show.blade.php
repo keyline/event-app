@@ -10,8 +10,8 @@
 <div class="col-lg-5"><div class="card border-0 shadow-sm"><div class="card-body">
 <p><strong>WhatsApp:</strong> {{ $registration->whatsapp_phone }}</p>
 <p><strong>Checked in:</strong> {{ $registration->checked_in_at?->format('d M Y h:i A') ?: 'No' }}</p>
-@if($registration->user_photo)<p><strong>Photo</strong></p><img class="img-fluid rounded mb-3" src="{{ Storage::url($registration->user_photo) }}">@endif
-@if($registration->pass_image)<p><strong>Pass</strong></p><img class="img-fluid rounded" src="{{ Storage::url($registration->pass_image) }}">@endif
+@if($registration->user_photo)<p><strong>Photo</strong></p><img class="img-fluid rounded mb-3" src="{{ asset('storage/'.$registration->user_photo) }}">@endif
+@if($registration->pass_image)<p><strong>Pass</strong></p><img class="img-fluid rounded" src="{{ asset('storage/'.$registration->pass_image) }}">@endif
 </div></div></div>
 </div>
 @endsection

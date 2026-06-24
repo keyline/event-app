@@ -5,7 +5,12 @@
 <div class="card border-0 shadow-sm"><div class="card-body p-4 text-center">
 <h2 class="text-success">Registration successful</h2>
 <p class="text-muted">Your registration number is <strong>{{ $registration->registration_no }}</strong>.</p>
-@if($registration->pass_image)<img class="img-fluid rounded mb-3" src="{{ Storage::url($registration->pass_image) }}">@endif
+@if($registration->pass_image)
+<div class="mb-3">
+    <img class="img-fluid rounded border" src="{{ asset('storage/'.$registration->pass_image) }}" alt="Generated event pass">
+</div>
+<a class="btn btn-outline-primary btn-sm mb-3" href="{{ asset('storage/'.$registration->pass_image) }}" target="_blank">Open Pass</a>
+@endif
 <p class="mb-0">Your pass has been prepared for {{ $registration->event->title }}.</p>
 </div></div>
 </div></div></div></body></html>

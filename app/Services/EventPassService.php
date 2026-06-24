@@ -12,9 +12,11 @@ class EventPassService
         $registration->loadMissing('event.company', 'event.passTemplate');
         $template = $registration->event->passTemplate;
         $config = $template?->config ?: $this->defaultConfig();
-        $canvas = $this->canvas($template?->background_image);
+        $canvas = $this->canvas($template?->background_image, $config);
         $width = imagesx($canvas);
         $height = imagesy($canvas);
+
+        $this->drawOverlay($canvas, $config['overlay'] ?? []);
 
         if ($registration->user_photo) {
             $this->placeImage($canvas, Storage::disk('public')->path($registration->user_photo), $config['photo'] ?? [], $width, $height);
@@ -34,29 +36,57 @@ class EventPassService
     public function defaultConfig(): array
     {
         return [
-            'photo' => ['x' => 60, 'y' => 150, 'width' => 170, 'height' => 170],
-            'qr' => ['x' => 560, 'y' => 140, 'width' => 170, 'height' => 170],
+            'canvas' => ['width' => 900, 'height' => 1400],
+            'overlay' => ['color' => '#000000', 'alpha' => 45],
+            'photo' => ['x' => 325, 'y' => 610, 'width' => 250, 'height' => 250, 'border' => '#ffffff'],
+            'qr' => ['x' => 90, 'y' => 960, 'width' => 230, 'height' => 230, 'border' => '#ffffff'],
             'texts' => [
-                ['text' => '{event_title}', 'x' => 60, 'y' => 70, 'size' => 26],
-                ['text' => 'Name: {name}', 'x' => 260, 'y' => 175, 'size' => 18],
-                ['text' => 'Reg No: {registration_no}', 'x' => 260, 'y' => 215, 'size' => 16],
-                ['text' => 'Venue: {venue}', 'x' => 260, 'y' => 255, 'size' => 16],
-                ['text' => '{company_name}', 'x' => 60, 'y' => 380, 'size' => 16],
+                ['text' => '{event_title}', 'x' => 90, 'y' => 260, 'size' => 56, 'color' => '#ffffff', 'align' => 'center', 'max_width' => 720],
+                ['text' => '{event_date}', 'x' => 90, 'y' => 330, 'size' => 28, 'color' => '#ffffff', 'align' => 'center', 'max_width' => 720],
+                ['text' => '{name}', 'x' => 380, 'y' => 1010, 'size' => 34, 'color' => '#ffffff'],
+                ['text' => '{company_name}', 'x' => 380, 'y' => 1080, 'size' => 30, 'color' => '#ffffff'],
+                ['text' => 'ID - {registration_no}', 'x' => 380, 'y' => 1150, 'size' => 28, 'color' => '#ffffff'],
+                ['text' => 'SCAN FOR CHECK-IN', 'x' => 90, 'y' => 1235, 'size' => 24, 'color' => '#ffffff'],
+                ['text' => '{host_company}', 'x' => 90, 'y' => 1320, 'size' => 26, 'color' => '#ffffff', 'align' => 'center', 'max_width' => 720],
             ],
         ];
     }
 
-    private function canvas(?string $backgroundPath)
+    private function canvas(?string $backgroundPath, array $config)
     {
+        $canvasWidth = (int) ($config['canvas']['width'] ?? 900);
+        $canvasHeight = (int) ($config['canvas']['height'] ?? 1400);
+        $canvas = imagecreatetruecolor($canvasWidth, $canvasHeight);
+        imagealphablending($canvas, true);
+        imagesavealpha($canvas, true);
+
         if ($backgroundPath && Storage::disk('public')->exists($backgroundPath)) {
-            return $this->imageFromPath(Storage::disk('public')->path($backgroundPath));
+            $src = $this->imageFromPath(Storage::disk('public')->path($backgroundPath));
+            $this->coverImage($canvas, $src, $canvasWidth, $canvasHeight);
+            imagedestroy($src);
+
+            return $canvas;
         }
 
-        $canvas = imagecreatetruecolor(800, 450);
-        imagefilledrectangle($canvas, 0, 0, 800, 450, imagecolorallocate($canvas, 246, 248, 252));
-        imagefilledrectangle($canvas, 0, 0, 800, 110, imagecolorallocate($canvas, 15, 23, 42));
+        for ($y = 0; $y < $canvasHeight; $y++) {
+            $ratio = $y / $canvasHeight;
+            $color = imagecolorallocate($canvas, (int) (28 + 30 * $ratio), (int) (22 + 20 * $ratio), (int) (34 + 28 * $ratio));
+            imageline($canvas, 0, $y, $canvasWidth, $y, $color);
+        }
+
+        for ($i = 0; $i < 36; $i++) {
+            $color = imagecolorallocatealpha($canvas, random_int(90, 150), random_int(45, 95), random_int(80, 140), 88);
+            imagefilledellipse($canvas, random_int(-100, $canvasWidth + 100), random_int(-100, $canvasHeight + 100), random_int(160, 360), random_int(160, 360), $color);
+        }
 
         return $canvas;
+    }
+
+    private function drawOverlay($canvas, array $overlay): void
+    {
+        $alpha = max(0, min(127, (int) ($overlay['alpha'] ?? 45)));
+        [$r, $g, $b] = $this->hexToRgb($overlay['color'] ?? '#000000');
+        imagefilledrectangle($canvas, 0, 0, imagesx($canvas), imagesy($canvas), imagecolorallocatealpha($canvas, $r, $g, $b, $alpha));
     }
 
     private function placeImage($canvas, string $path, array $box, int $canvasWidth, int $canvasHeight): void
@@ -70,6 +100,12 @@ class EventPassService
         $h = (int) ($box['height'] ?? 160);
         $x = max(0, min((int) ($box['x'] ?? 0), $canvasWidth - $w));
         $y = max(0, min((int) ($box['y'] ?? 0), $canvasHeight - $h));
+
+        if (!empty($box['border'])) {
+            [$r, $g, $b] = $this->hexToRgb($box['border']);
+            imagefilledrectangle($canvas, $x - 10, $y - 10, $x + $w + 10, $y + $h + 10, imagecolorallocate($canvas, $r, $g, $b));
+        }
+
         imagecopyresampled($canvas, $src, $x, $y, 0, 0, $w, $h, imagesx($src), imagesy($src));
         imagedestroy($src);
     }
@@ -78,10 +114,27 @@ class EventPassService
     {
         foreach ($texts as $line) {
             $text = $this->replaceTokens((string) ($line['text'] ?? ''), $registration);
-            $color = ((int) ($line['y'] ?? 0)) < 115
-                ? imagecolorallocate($canvas, 255, 255, 255)
-                : imagecolorallocate($canvas, 20, 25, 35);
-            imagestring($canvas, 5, (int) ($line['x'] ?? 20), (int) ($line['y'] ?? 20), $text, $color);
+            if (trim($text) === '') {
+                continue;
+            }
+
+            [$r, $g, $b] = $this->hexToRgb($line['color'] ?? '#ffffff');
+            $color = imagecolorallocate($canvas, $r, $g, $b);
+            $shadow = imagecolorallocatealpha($canvas, 0, 0, 0, 45);
+            $font = $this->font(!empty($line['bold']));
+            $size = (int) ($line['size'] ?? 24);
+            $x = (int) ($line['x'] ?? 20);
+            $y = (int) ($line['y'] ?? 20);
+
+            if (($line['align'] ?? '') === 'center') {
+                $maxWidth = (int) ($line['max_width'] ?? imagesx($canvas));
+                $box = imagettfbbox($size, 0, $font, $text);
+                $textWidth = abs($box[2] - $box[0]);
+                $x += (int) (($maxWidth - $textWidth) / 2);
+            }
+
+            imagettftext($canvas, $size, 0, $x + 3, $y + 3, $shadow, $font, $text);
+            imagettftext($canvas, $size, 0, $x, $y, $color, $font, $text);
         }
     }
 
@@ -91,11 +144,13 @@ class EventPassService
         $tokens = [
             'registration_no' => $registration->registration_no,
             'event_title' => $registration->event->title,
+            'event_date' => $registration->event->event_date?->format('d M Y'),
             'venue' => $registration->event->venue,
+            'host_company' => $registration->company->name,
             'company_name' => $registration->company->name,
         ];
 
-        foreach (array_merge($data, $tokens) as $key => $value) {
+        foreach (array_merge($tokens, $data) as $key => $value) {
             $text = str_replace('{'.$key.'}', is_array($value) ? implode(', ', $value) : (string) $value, $text);
         }
 
@@ -110,5 +165,36 @@ class EventPassService
             IMAGETYPE_WEBP => imagecreatefromwebp($path),
             default => imagecreatefromstring(file_get_contents($path)),
         };
+    }
+
+    private function coverImage($canvas, $src, int $width, int $height): void
+    {
+        $srcWidth = imagesx($src);
+        $srcHeight = imagesy($src);
+        $scale = max($width / $srcWidth, $height / $srcHeight);
+        $newWidth = (int) ceil($srcWidth * $scale);
+        $newHeight = (int) ceil($srcHeight * $scale);
+        $dstX = (int) (($width - $newWidth) / 2);
+        $dstY = (int) (($height - $newHeight) / 2);
+
+        imagecopyresampled($canvas, $src, $dstX, $dstY, 0, 0, $newWidth, $newHeight, $srcWidth, $srcHeight);
+    }
+
+    private function font(bool $bold = false): string
+    {
+        $path = $bold ? 'C:\Windows\Fonts\arialbd.ttf' : 'C:\Windows\Fonts\arial.ttf';
+
+        return is_file($path) ? $path : __DIR__.'/../../vendor/endroid/qr-code/assets/open_sans.ttf';
+    }
+
+    private function hexToRgb(string $hex): array
+    {
+        $hex = ltrim($hex, '#');
+
+        return [
+            hexdec(substr($hex, 0, 2) ?: 'ff'),
+            hexdec(substr($hex, 2, 2) ?: 'ff'),
+            hexdec(substr($hex, 4, 2) ?: 'ff'),
+        ];
     }
 }
