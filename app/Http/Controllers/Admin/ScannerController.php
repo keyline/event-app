@@ -17,10 +17,13 @@ class ScannerController extends Controller
     public function check(Request $request)
     {
         $request->validate(['qr_token' => ['required', 'string']]);
-        $registration = EventRegistration::where('qr_token', $request->qr_token)->first();
+        $scanValue = $this->normalizeScanValue($request->qr_token);
+        $registration = EventRegistration::where('qr_token', $scanValue)
+            ->orWhere('registration_no', $scanValue)
+            ->first();
 
         if (!$registration || (!auth()->user()->isSuperAdmin() && $registration->company_id !== auth()->user()->company_id)) {
-            AttendanceScan::create(['scanned_at' => now(), 'scanned_by' => auth()->id(), 'scan_status' => 'invalid', 'remarks' => 'Invalid QR token']);
+            AttendanceScan::create(['scanned_at' => now(), 'scanned_by' => auth()->id(), 'scan_status' => 'invalid', 'remarks' => 'Invalid QR or registration ID']);
             return back()->with('error', 'Invalid QR code.');
         }
 
@@ -43,5 +46,16 @@ class ScannerController extends Controller
         ]);
 
         return back()->with($status === 'valid' ? 'success' : 'warning', $message);
+    }
+
+    private function normalizeScanValue(string $value): string
+    {
+        $value = trim($value);
+
+        if (preg_match('/REG-\d{8}-[A-Z0-9]+/i', $value, $matches)) {
+            return strtoupper($matches[0]);
+        }
+
+        return $value;
     }
 }

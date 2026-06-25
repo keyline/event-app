@@ -11,4 +11,49 @@
 <div class="col-12 form-check ms-2"><input class="form-check-input" type="checkbox" name="is_required" value="1" @checked(old('is_required',$field->is_required))><label class="form-check-label">Required</label></div>
 <div class="col-12"><label class="form-label">Options, one per line</label><textarea class="form-control" name="options_text" rows="4">{{ old('options_text', $field->options ? implode("\n",$field->options) : '') }}</textarea></div>
 </div><button class="btn btn-primary mt-3">Save</button></div></form>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const label = document.querySelector('[name="field_label"]');
+    const fieldName = document.querySelector('[name="field_name"]');
+    const form = fieldName?.closest('form');
+
+    if (!label || !fieldName || !form) {
+        return;
+    }
+
+    const formatFieldName = (value, trimEnd = false) => {
+        let formatted = value
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/_+/g, '_')
+            .replace(/^_+/, '');
+
+        return trimEnd ? formatted.replace(/_+$/, '') : formatted;
+    };
+
+    fieldName.dataset.autoFromLabel = fieldName.value.trim() === '' ? '1' : '0';
+
+    label.addEventListener('input', () => {
+        if (fieldName.dataset.autoFromLabel === '1') {
+            fieldName.value = formatFieldName(label.value, true);
+        }
+    });
+
+    fieldName.addEventListener('input', () => {
+        const cursor = fieldName.selectionStart;
+        const beforeLength = fieldName.value.length;
+        fieldName.value = formatFieldName(fieldName.value);
+        fieldName.dataset.autoFromLabel = fieldName.value.trim() === '' ? '1' : '0';
+
+        if (cursor !== null) {
+            const offset = beforeLength - fieldName.value.length;
+            fieldName.setSelectionRange(Math.max(cursor - offset, 0), Math.max(cursor - offset, 0));
+        }
+    });
+
+    form.addEventListener('submit', () => {
+        fieldName.value = formatFieldName(fieldName.value || label.value, true);
+    });
+});
+</script>
 @endsection

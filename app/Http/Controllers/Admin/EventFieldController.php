@@ -27,7 +27,7 @@ class EventFieldController extends Controller
         $this->authorizeCompany($event);
         $data = $this->validated($request);
         $data['event_id'] = $event->id;
-        $data['field_name'] = $data['field_name'] ?: Str::snake($data['field_label']);
+        $data['field_name'] = $data['field_name'] ?: $this->normalizeFieldName($data['field_label']);
         EventField::create($data);
         return redirect()->route('events.fields.index', $event)->with('success', 'Field created.');
     }
@@ -42,7 +42,7 @@ class EventFieldController extends Controller
     {
         $this->authorizeField($event, $field);
         $data = $this->validated($request);
-        $data['field_name'] = $data['field_name'] ?: Str::snake($data['field_label']);
+        $data['field_name'] = $data['field_name'] ?: $this->normalizeFieldName($data['field_label']);
         $field->update($data);
         return redirect()->route('events.fields.index', $event)->with('success', 'Field updated.');
     }
@@ -56,6 +56,10 @@ class EventFieldController extends Controller
 
     private function validated(Request $request): array
     {
+        $request->merge([
+            'field_name' => $this->normalizeFieldName($request->input('field_name')),
+        ]);
+
         $data = $request->validate([
             'field_label' => ['required', 'string', 'max:255'],
             'field_name' => ['nullable', 'alpha_dash', 'max:255'],
@@ -72,6 +76,20 @@ class EventFieldController extends Controller
         unset($data['options_text']);
 
         return $data;
+    }
+
+    private function normalizeFieldName(?string $fieldName): ?string
+    {
+        if ($fieldName === null || trim($fieldName) === '') {
+            return null;
+        }
+
+        return Str::of($fieldName)
+            ->lower()
+            ->replaceMatches('/[^a-z0-9]+/', '_')
+            ->replaceMatches('/_+/', '_')
+            ->trim('_')
+            ->toString();
     }
 
     private function authorizeField(Event $event, EventField $field): void

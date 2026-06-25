@@ -26,6 +26,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::resource('events', EventController::class)->except('show');
+    Route::get('events/{event}/attendance', [EventController::class, 'attendance'])->name('events.attendance');
     Route::get('events/{event}/template', [EventController::class, 'template'])->name('events.template');
     Route::post('events/{event}/template', [EventController::class, 'saveTemplate'])->name('events.template.save');
     Route::resource('events.fields', EventFieldController::class)->except('show');

@@ -36,6 +36,27 @@ class EventController extends Controller
         return view('events.form', ['event' => $event, 'companies' => $this->companies()]);
     }
 
+    public function attendance(Event $event)
+    {
+        $this->authorizeCompany($event);
+
+        $attendees = $event->registrations()
+            ->with('checkedInBy')
+            ->whereNotNull('checked_in_at')
+            ->latest('checked_in_at')
+            ->paginate(20);
+
+        $totalRegistrations = $event->registrations()->count();
+        $checkedInCount = $event->registrations()->whereNotNull('checked_in_at')->count();
+
+        return view('events.attendance', [
+            'event' => $event->load('company'),
+            'attendees' => $attendees,
+            'totalRegistrations' => $totalRegistrations,
+            'checkedInCount' => $checkedInCount,
+        ]);
+    }
+
     public function update(Request $request, Event $event)
     {
         $this->authorizeCompany($event);

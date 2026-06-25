@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Crypt;
 
 class EventRegistration extends Model
 {
@@ -14,6 +16,23 @@ class EventRegistration extends Model
     protected function casts(): array
     {
         return ['submitted_data' => 'array', 'checked_in_at' => 'datetime'];
+    }
+
+    public function getRouteKey(): string
+    {
+        return rtrim(strtr(Crypt::encryptString((string) $this->getKey()), '+/', '-_'), '=');
+    }
+
+    public function resolveRouteBinding($value, $field = null)
+    {
+        try {
+            $encrypted = strtr((string) $value, '-_', '+/');
+            $encrypted .= str_repeat('=', (4 - strlen($encrypted) % 4) % 4);
+
+            return $this->whereKey(Crypt::decryptString($encrypted))->first();
+        } catch (DecryptException) {
+            return null;
+        }
     }
 
     public function company()

@@ -22,8 +22,8 @@ class EventPassService
             $this->placeImage($canvas, Storage::disk('public')->path($registration->user_photo), $config['photo'] ?? [], $width, $height);
         }
 
+        $this->placeText($canvas, $registration, $config['texts'] ?? [], $config['qr'] ?? []);
         $this->placeImage($canvas, Storage::disk('public')->path($qrPath), $config['qr'] ?? [], $width, $height);
-        $this->placeText($canvas, $registration, $config['texts'] ?? []);
 
         $relativePath = 'passes/pass-'.$registration->registration_no.'.png';
         Storage::disk('public')->makeDirectory('passes');
@@ -110,7 +110,7 @@ class EventPassService
         imagedestroy($src);
     }
 
-    private function placeText($canvas, EventRegistration $registration, array $texts): void
+    private function placeText($canvas, EventRegistration $registration, array $texts, array $qrBox = []): void
     {
         foreach ($texts as $line) {
             $text = $this->replaceTokens((string) ($line['text'] ?? ''), $registration);
@@ -125,9 +125,11 @@ class EventPassService
             $size = (int) ($line['size'] ?? 24);
             $x = (int) ($line['x'] ?? 20);
             $y = (int) ($line['y'] ?? 20);
+            $maxWidth = $this->textMaxWidth($line, $qrBox, $x, $y, $size);
+            $text = $this->fitText($text, $font, $size, $maxWidth);
 
             if (($line['align'] ?? '') === 'center') {
-                $maxWidth = (int) ($line['max_width'] ?? imagesx($canvas));
+                $maxWidth = $maxWidth ?: imagesx($canvas);
                 $box = imagettfbbox($size, 0, $font, $text);
                 $textWidth = abs($box[2] - $box[0]);
                 $x += (int) (($maxWidth - $textWidth) / 2);
@@ -136,6 +138,48 @@ class EventPassService
             imagettftext($canvas, $size, 0, $x + 3, $y + 3, $shadow, $font, $text);
             imagettftext($canvas, $size, 0, $x, $y, $color, $font, $text);
         }
+    }
+
+    private function textMaxWidth(array $line, array $qrBox, int $x, int $y, int $size): ?int
+    {
+        $maxWidth = isset($line['max_width']) ? (int) $line['max_width'] : null;
+
+        if ($qrBox) {
+            $qrX = (int) ($qrBox['x'] ?? 0);
+            $qrY = (int) ($qrBox['y'] ?? 0);
+            $qrHeight = (int) ($qrBox['height'] ?? 0);
+            $lineTop = $y - $size;
+            $lineBottom = $y + 6;
+            $crossesQrHeight = $lineBottom >= $qrY && $lineTop <= ($qrY + $qrHeight);
+
+            if ($crossesQrHeight && $x < $qrX) {
+                $safeWidth = max(40, $qrX - $x - 24);
+                $maxWidth = $maxWidth ? min($maxWidth, $safeWidth) : $safeWidth;
+            }
+        }
+
+        return $maxWidth;
+    }
+
+    private function fitText(string $text, string $font, int $size, ?int $maxWidth): string
+    {
+        if (!$maxWidth || $this->textWidth($text, $font, $size) <= $maxWidth) {
+            return $text;
+        }
+
+        $suffix = '...';
+        while ($text !== '' && $this->textWidth($text.$suffix, $font, $size) > $maxWidth) {
+            $text = function_exists('mb_substr') ? mb_substr($text, 0, -1) : substr($text, 0, -1);
+        }
+
+        return trim($text).$suffix;
+    }
+
+    private function textWidth(string $text, string $font, int $size): int
+    {
+        $box = imagettfbbox($size, 0, $font, $text);
+
+        return abs($box[2] - $box[0]);
     }
 
     private function replaceTokens(string $text, EventRegistration $registration): string
